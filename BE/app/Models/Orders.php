@@ -5,30 +5,39 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\Payment;
-class Orders extends Model
+class Orders extends Model  // ⚠️ Đổi từ Orders thành Order
 {
     use HasFactory;
-     protected $table = 'orders';
-    protected $fillable = ['user_id', 'address_id', 'name', 'amount_paid', 'payment_status', 'payment_method_id', 'order_status', 'voucher'];
 
-    // Relationships
-    public function user()
+    protected $table = 'orders';  // ✅ Thêm dòng này để chỉ định tên bảng
+
+    protected $fillable = [
+        'order_code',
+        'customer_name',
+        'customer_phone',
+        'customer_email',
+        'delivery_method',
+        'store_id',
+        'shipping_address',
+        'note',
+        'payment_method',
+        'status',
+        'total_amount',
+    ];
+
+    public function items()
     {
-        return $this->belongsTo(User::class, 'user_id');
+        return $this->hasMany(OrderItem::class, 'order_id');
     }
 
-    public function address()
+    protected static function boot()
     {
-        return $this->belongsTo(Address::class, 'address_id');
-    }
-
-    public function paymentMethod()
-    {
-        return $this->belongsTo(Payment::class, 'payment_method_id');
-    }
-
-    public function orderDetails()
-    {
-        return $this->hasMany(OrderDetail::class, 'order_id');
+        parent::boot();
+        
+        static::creating(function ($order) {
+            if (empty($order->order_code)) {
+                $order->order_code = 'ORD-' . date('Ymd') . '-' . strtoupper(uniqid());
+            }
+        });
     }
 }

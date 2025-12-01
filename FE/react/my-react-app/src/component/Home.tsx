@@ -34,6 +34,8 @@ import hangapple from "../assets/images/hang-apple-refurbished-la-gi-co-nen-mua-
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
+const API_BASE = "http://localhost:8000/api";
+
 interface ProductImage {
   id: number;
   image: string;
@@ -61,14 +63,21 @@ interface ApiResponse {
 const Home = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [addingToCart, setAddingToCart] = useState<number | null>(null);
 
   const fetchNewestProducts = async () => {
     try {
-      const res = await fetch("http://localhost:8000/api/product");
+      const res = await fetch(`${API_BASE}/product`, {
+        credentials: 'include',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        }
+      });
       const json: ApiResponse = await res.json();
 
       if (json.success) {
-        setProducts(json.data.data); // lấy danh sách sản phẩm
+        setProducts(json.data.data);
       }
 
       setLoading(false);
@@ -78,11 +87,56 @@ const Home = () => {
     }
   };
 
+  const addToCart = async (product: Product) => {
+    const variantId = product.variants?.[0]?.id;
+    
+    if (!variantId) {
+      alert("Sản phẩm chưa có biến thể!");
+      return;
+    }
+
+    try {
+      setAddingToCart(product.id);
+
+      const res = await fetch(`${API_BASE}/cart/add`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          variant_id: variantId,
+          quantity: 1,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        alert(`✅ Đã thêm "${product.name}" vào giỏ hàng!`);
+        window.dispatchEvent(new Event('cart-updated'));
+      } else {
+        alert("❌ Lỗi: " + data.message);
+      }
+    } catch (err) {
+      console.error("❌ Add to cart error:", err);
+      alert("Có lỗi xảy ra khi thêm vào giỏ hàng.");
+    } finally {
+      setAddingToCart(null);
+    }
+  };
+
   useEffect(() => {
     fetchNewestProducts();
   }, []);
 
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat("vi-VN").format(price) + " ₫";
+  };
+
   if (loading) return <p>Đang tải sản phẩm...</p>;
+
   return (
     <>
       {/* MAIN HEADER */}
@@ -104,12 +158,6 @@ const Home = () => {
             </a>
           </nav>
 
-          <div className="search-box">
-            <input type="text" placeholder="Nhập tên sản phẩm cần tìm..." />
-            <button>
-              <i className="fa-solid fa-magnifying-glass"></i>
-            </button>
-          </div>
 
           <div className="header-actions">
             <Link to="/cart" className="cart-btn">
@@ -136,15 +184,15 @@ const Home = () => {
 
           <div className="product-list mt-5">
             {products.map((item) => {
-              const firstImage =
-                item.images?.[0]?.image
-                  ? `http://localhost:8000/storage/${item.images[0].image}`
-                  : "/images/default.jpg";
+              const firstImage = item.images?.[0]?.image
+                ? `http://localhost:8000/images/products/${item.images[0].image}`
+                : "/images/default.jpg";
 
-              const price =
-                item.variants?.[0]?.price
-                  ? item.variants[0].price.toLocaleString() + "đ"
-                  : "Liên hệ";
+              const price = item.variants?.[0]?.price
+                ? formatPrice(item.variants[0].price)
+                : "Liên hệ";
+
+              const isAdding = addingToCart === item.id;
 
               return (
                 <div className="product-card" key={item.id}>
@@ -155,42 +203,21 @@ const Home = () => {
 
                   <button
                     className="btn-success"
-                    onClick={async () => {
-                      try {
-                        // Lấy variant đầu tiên của sản phẩm (bạn có thể thêm chọn biến thể khác)
-                        const variantId = item.variants?.[0]?.id;
-                        if (!variantId) {
-                          alert("Sản phẩm chưa có biến thể!");
-                          return;
-                        }
-
-                        // Gửi request lên API thêm vào giỏ
-                        const res = await fetch("http://localhost:8000/api/cart/add", {
-                          method: "POST",
-                          headers: {
-                            "Content-Type": "application/json",
-                          },
-                          body: JSON.stringify({
-                            variant_id: variantId,
-                            quantity: 1, // mặc định 1 cái
-                          }),
-                        });
-
-                        const data = await res.json();
-
-                        if (data.success) {
-                          alert("Đã thêm sản phẩm vào giỏ hàng!");
-                          console.log("Cart summary:", data.data.cart_summary);
-                        } else {
-                          alert("Lỗi: " + data.message);
-                        }
-                      } catch (err) {
-                        console.error(err);
-                        alert("Có lỗi xảy ra khi thêm vào giỏ hàng.");
-                      }
+                    onClick={() => addToCart(item)}
+                    disabled={isAdding}
+                    style={{
+                      opacity: isAdding ? 0.6 : 1,
+                      cursor: isAdding ? 'not-allowed' : 'pointer',
+                      position: 'relative'
                     }}
                   >
-                    <i className="fa-solid fa-cart-shopping"></i> Thêm vào giỏ hàng
+                    {isAdding ? (
+                      <>⏳ Đang thêm...</>
+                    ) : (
+                      <>
+                        <i className="fa-solid fa-cart-shopping"></i> Thêm vào giỏ hàng
+                      </>
+                    )}
                   </button>
                 </div>
               );
@@ -206,7 +233,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* < FLASH SALE SECTION  */}
+      {/* FLASH SALE SECTION */}
       <section className="flash-sale">
         <div className="container">
           <div className="flash-sale-header">
@@ -231,7 +258,6 @@ const Home = () => {
                 <span className="price-old">17.490.000 đ</span>
                 <span className="discount">Giảm 31%</span>
               </div>
-              {/* <p class="compare">➕ Thêm vào so sánh</p>  */}
               <button type="submit" className="btn-sales">
                 còn 7/15 suất
               </button>
@@ -302,7 +328,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* <NEWEST PRODUCTS SECTION  */}
+      {/* NEWEST PRODUCTS SECTION */}
       <section className="product-category mt-5">
         <div className="container">
           <div className="category-header">
@@ -320,12 +346,12 @@ const Home = () => {
               <img src={laptopcu1} alt="MacBook laptopcu" />
               <h3>
                 Acer Nitro 5 AN515-57 | Core i5-11400H 8GB 512GB GTX 1650 15.6''
-                FHD IPS 144Hz{" "}
+                FHD IPS 144Hz
               </h3>
               <p className="price-new"> 12.490.000đ</p>
               <div className="price-info">
                 <span className="price-old">14.990.000đ</span>
-                <span className="discount"> GGiảm 17% </span>
+                <span className="discount"> Giảm 17% </span>
               </div>
               <button type="submit" className="btn-success">
                 <i className="fa-solid fa-cart-shopping"></i> Thêm vào giỏ hàng
@@ -351,7 +377,7 @@ const Home = () => {
               <img src={laptopcu3} alt="laptopcu3" />
               <h3>
                 Dell Latitude 7400 2in1 | Core i7 - 8665U Ram 16GB SSD 512GB
-                14'' FHD IPS Touch{" "}
+                14'' FHD IPS Touch
               </h3>
               <p className="price-new">10.990.000đ</p>
               <div className="price-info">
@@ -367,7 +393,7 @@ const Home = () => {
               <img src={laptopcu4} alt="laptopcu4" />
               <h3>
                 Dell Gaming G15 5520 | Core i5 - 12500H Ram 16GB SSD 512GB RTX
-                3050{" "}
+                3050
               </h3>
               <p className="price-new">14.990.000đ</p>
               <div className="price-info">
@@ -381,7 +407,8 @@ const Home = () => {
           </div>
         </div>
       </section>
-      {/* MACBOOK SECTION  */}
+
+      {/* MACBOOK SECTION */}
       <section className="product-category mt-5">
         <div className="container">
           <div className="category-header">
@@ -453,15 +480,15 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Asusvivobook  */}
+      {/* ASUS VIVOBOOK SECTION */}
       <section className="product-category mt-5">
         <div className="container">
           <div className="category-header">
-            <h2>Asusvivobook</h2>
+            <h2>Asus Vivobook</h2>
             <div className="category-tabs">
-              <div className="tab active">Asusvivobook</div>
-              <div className="tab">Asusvivobook</div>
-              <div className="tab">Asusvivobook</div>
+              <div className="tab active">Asus Vivobook</div>
+              <div className="tab">Asus Vivobook</div>
+              <div className="tab">Asus Vivobook</div>
               <div className="tab">Mac Mini - iMac</div>
               <button className="see-all">Xem tất cả</button>
             </div>
@@ -531,7 +558,8 @@ const Home = () => {
           </div>
         </div>
       </section>
-      {/* khuyến mãi  */}
+
+      {/* PROMO SECTION */}
       <section className="promo">
         <div className="container">
           <div className="section-header">
@@ -552,7 +580,8 @@ const Home = () => {
           </div>
         </div>
       </section>
-      {/* Tin tức  */}
+
+      {/* NEWS SECTION */}
       <section className="news">
         <div className="container">
           <div className="section-header">
@@ -688,5 +717,5 @@ const Home = () => {
     </>
   );
 };
-export default Home;
 
+export default Home;

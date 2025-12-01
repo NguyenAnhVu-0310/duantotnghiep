@@ -7,14 +7,11 @@ use App\Services\CartService;
 use App\Models\Product_variants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-//
+
 class CartController extends Controller
 {
     private CartService $cartService;
 
-    /**
-     * Constructor - Inject CartService
-     */
     public function __construct(CartService $cartService)
     {
         $this->cartService = $cartService;
@@ -34,7 +31,7 @@ class CartController extends Controller
             'success' => true,
             'message' => 'Lấy giỏ hàng thành công',
             'data' => [
-                'items' => $cart->values(),
+                'items' => array_values($cart->toArray()), // FIX: Convert to array
                 'total_items' => $totalItems,
                 'total_price' => $total,
                 'is_empty' => $this->cartService->isEmpty(),
@@ -48,14 +45,12 @@ class CartController extends Controller
      */
     public function add(Request $request): JsonResponse
     {
-        // Validate input
         $validated = $request->validate([
             'variant_id' => 'required|integer|exists:product_variants,id',
             'quantity' => 'required|integer|min:1',
         ]);
 
         try {
-            // Lấy thông tin biến thể sản phẩm
             $variant = Product_variants::with('product', 'ram', 'storage')->find($validated['variant_id']);
 
             if (!$variant) {
@@ -65,7 +60,6 @@ class CartController extends Controller
                 ], 404);
             }
 
-            // Kiểm tra tồn kho từ cột stock trong product_variants
             if ($variant->stock < $validated['quantity']) {
                 return response()->json([
                     'success' => false,
@@ -77,7 +71,6 @@ class CartController extends Controller
                 ], 400);
             }
 
-            // Thêm vào giỏ hàng
             $cart = $this->cartService->addItem(
                 $validated['variant_id'],
                 $validated['quantity']
@@ -93,11 +86,14 @@ class CartController extends Controller
                     'sku' => $variant->sku,
                     'quantity' => $validated['quantity'],
                     'price' => $variant->price,
-                    'rams' => $variant->ram->name . ' (' . $variant->ram->value . ')',
-                    'storage' => $variant->storage->name . ' (' . $variant->storage->value . ')',
+                    'ram_name' => $variant->ram->name ?? null,
+                    'ram_value' => $variant->ram->value ?? null,
+                    'storage_name' => $variant->storage->name ?? null,
+                    'storage_value' => $variant->storage->value ?? null,
                     'warranty_months' => $variant->warranty_months,
+                    'image_url' => $variant->product->image_url ?? null,
                     'cart_summary' => [
-                        'items' => $cart->values(),
+                        'items' => array_values($cart->toArray()), // FIX
                         'total_items' => $this->cartService->getTotalItems(),
                         'total_price' => $this->cartService->getTotal(),
                     ]
@@ -118,15 +114,12 @@ class CartController extends Controller
      */
     public function update(Request $request, $variantId): JsonResponse
     {
-        // Convert variantId thành string
         $variantId = (string)$variantId;
 
-        // Validate input
         $validated = $request->validate([
             'quantity' => 'required|integer|min:0',
         ]);
 
-        // Kiểm tra biến thể có trong giỏ không
         if (!$this->cartService->hasItem($variantId)) {
             return response()->json([
                 'success' => false,
@@ -134,7 +127,6 @@ class CartController extends Controller
             ], 404);
         }
 
-        // Nếu quantity = 0, xóa sản phẩm (không cần kiểm tra tồn kho)
         if ($validated['quantity'] == 0) {
             $cart = $this->cartService->updateQuantity($variantId, 0);
 
@@ -142,14 +134,13 @@ class CartController extends Controller
                 'success' => true,
                 'message' => 'Sản phẩm đã được xóa khỏi giỏ hàng',
                 'data' => [
-                    'items' => $cart->values(),
+                    'items' => array_values($cart->toArray()), // FIX
                     'total_items' => $this->cartService->getTotalItems(),
                     'total_price' => $this->cartService->getTotal(),
                 ]
             ]);
         }
 
-        // Kiểm tra tồn kho khi quantity > 0
         $variant = Product_variants::find($variantId);
 
         if (!$variant) {
@@ -170,7 +161,6 @@ class CartController extends Controller
             ], 400);
         }
 
-        // Cập nhật số lượng
         $cart = $this->cartService->updateQuantity($variantId, $validated['quantity']);
 
         return response()->json([
@@ -180,7 +170,7 @@ class CartController extends Controller
                 'variant_id' => $variantId,
                 'quantity' => $validated['quantity'],
                 'cart_summary' => [
-                    'items' => $cart->values(),
+                    'items' => array_values($cart->toArray()), // FIX
                     'total_items' => $this->cartService->getTotalItems(),
                     'total_price' => $this->cartService->getTotal(),
                 ]
@@ -194,10 +184,8 @@ class CartController extends Controller
      */
     public function remove($variantId): JsonResponse
     {
-        // Convert variantId thành string
         $variantId = (string)$variantId;
 
-        // Kiểm tra biến thể có trong giỏ không
         if (!$this->cartService->hasItem($variantId)) {
             return response()->json([
                 'success' => false,
@@ -205,7 +193,6 @@ class CartController extends Controller
             ], 404);
         }
 
-        // Xóa sản phẩm
         $cart = $this->cartService->removeItem($variantId);
 
         return response()->json([
@@ -214,7 +201,7 @@ class CartController extends Controller
             'data' => [
                 'variant_id' => $variantId,
                 'cart_summary' => [
-                    'items' => $cart->values(),
+                    'items' => array_values($cart->toArray()), // FIX
                     'total_items' => $this->cartService->getTotalItems(),
                     'total_price' => $this->cartService->getTotal(),
                 ]

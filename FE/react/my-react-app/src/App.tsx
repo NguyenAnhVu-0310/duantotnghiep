@@ -14,9 +14,11 @@ import News from "./component/News";
 import NewsDetail from "./component/NewsDetail";
 import ForgotPassword from './component/ForgotPassword'; // Import component mới
 import ResetPassword from './component/ResetPassword';  // Sửa path này
+import { CartProvider } from "./component/Cartcontext";
 
 const App = () => {
   return (
+    <CartProvider>
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -33,6 +35,7 @@ const App = () => {
 
       </Routes>
     </BrowserRouter>
+    </CartProvider>
   );
 };
 

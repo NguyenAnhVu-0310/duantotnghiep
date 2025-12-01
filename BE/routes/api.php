@@ -101,12 +101,12 @@ Route::prefix('comment')->group(function(){
     Route::put('/{id}', [CommentController::class, 'update']);
     Route::delete('/{id}', [CommentController::class, 'destroy']);
 });
-Route::prefix('order')->group(function(){
-    Route::get('/', [OrderController::class, 'index']);
-    Route::get('/{id}', [OrderController::class, 'show']);
-    Route::post('/', [OrderController::class, 'store']);
-    Route::put('/{id}', [OrderController::class, 'update']);
-    Route::delete('/{id}', [OrderController::class, 'destroy']);
+Route::prefix('orders')->group(function () {
+    Route::post('/create', [OrderController::class, 'store']);  // ✅ POST để tạo
+    Route::get('/', [OrderController::class, 'index']);         // GET danh sách
+    Route::get('/{id}', [OrderController::class, 'show']);      // GET chi tiết
+    Route::put('/{id}', [OrderController::class, 'update']);    // PUT để cập nhật
+    Route::delete('/{id}', [OrderController::class, 'destroy']); // DELETE để xóa
 });
 Route::prefix('order_detail')->group(function(){
     Route::get('/', [OrderdetailController::class, 'index']);
@@ -141,9 +141,10 @@ Route::prefix('voucher')->group(function(){
 });
 
 Route::prefix('cart')->group(function () {
-    Route::get('/', [CartController::class, 'index'])->name('cart.index');
-    Route::post('/add', [CartController::class, 'add'])->name('cart.add');
-    Route::put('/{variantId}', [CartController::class, 'update'])->where('variantId', '[0-9]+')->name('cart.update');
-    Route::delete('/{variantId}', [CartController::class, 'remove'])->where('variantId', '[0-9]+')->name('cart.remove');
-    Route::delete('/', [CartController::class, 'clear'])->name('cart.clear');
+    Route::get('/', [CartController::class, 'index']);
+    Route::post('/add', [CartController::class, 'add']);
+    Route::put('/{variantId}', [CartController::class, 'update'])->where('variantId', '[0-9]+');
+    Route::delete('/{variantId}', [CartController::class, 'remove'])->where('variantId', '[0-9]+');
+    Route::delete('/', [CartController::class, 'clear']);
 });
+

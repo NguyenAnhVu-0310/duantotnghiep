@@ -6,42 +6,28 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up()
     {
-        Schema::create('orders', function (Blueprint $table) {
-    $table->id();
-    $table->unsignedBigInteger('user_id');
-    $table->unsignedBigInteger('address_id');
-    $table->string('name', 100);
-    $table->decimal('amount_paid', 10, 2);
-    $table->string('payment_status')->nullable();
-    $table->unsignedBigInteger('payment_method_id')->nullable();
-    $table->enum('order_status', ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'])->default('pending');
-    $table->string('voucher', 50)->nullable();
-    $table->timestamps();
-
-    // Foreign keys
-    $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
-    $table->foreign('address_id')->references('id')->on('addresses')->onDelete('cascade');
-    $table->foreign('payment_method_id')->references('id')->on('payments')->onDelete('set null');
-
-    // Indexes (tùy chọn - để tăng tốc độ query)
-    $table->index('user_id');
-    $table->index('address_id');
-    $table->index('order_status');
-});
+        // Kiểm tra nếu bảng chưa tồn tại
+        if (!Schema::hasTable('orders')) {
+            Schema::create('orders', function (Blueprint $table) {
+                $table->id();
+                $table->string('order_code')->unique();
+                $table->string('customer_name');
+                $table->string('customer_phone');
+                $table->string('customer_email')->nullable();
+                $table->enum('delivery_method', ['home', 'store'])->default('store');
+                $table->unsignedBigInteger('store_id')->nullable();
+                $table->text('shipping_address')->nullable();
+                $table->text('note')->nullable();
+                $table->enum('payment_method', ['store', 'cod'])->default('store');
+                $table->enum('status', ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'])->default('pending');
+                $table->decimal('total_amount', 15, 2);
+                $table->timestamps();
+            });
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
     public function down()
     {
         Schema::dropIfExists('orders');
